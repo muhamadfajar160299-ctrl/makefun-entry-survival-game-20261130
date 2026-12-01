@@ -305,7 +305,7 @@ export class Game {
     const visible = this.world.nodes.filter((n) => n.x > viewCam.x - 80 && n.x < viewCam.x + viewCam.w + 80 && n.y > viewCam.y - 100 && n.y < viewCam.y + viewCam.h + 80);
     visible.sort((a, b) => a.y - b.y);
     for (const n of visible) render.drawNode(ctx, n, this.timeSec);
-    render.drawBuildings(ctx, this.buildings, this.timeSec);
+    render.drawBuildings(ctx, this.buildings, this.timeSec, this.daylight);
     if (this.state !== 'title') {
       render.drawPlayer(ctx, this.player, this.timeSec);
       render.drawWisps(ctx, this.wisps, this.timeSec);

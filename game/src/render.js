@@ -223,14 +223,14 @@ export function drawNode(ctx, node, timeSec) {
   else if (node.kind === 'glowcap') drawGlowcap(ctx, node, timeSec);
 }
 
-export function drawBuildings(ctx, buildings, timeSec) {
+export function drawBuildings(ctx, buildings, timeSec, daylight = 0) {
   for (const b of buildings.list) {
-    if (b.kind === 'campfire') drawCampfire(ctx, b, timeSec);
+    if (b.kind === 'campfire') drawCampfire(ctx, b, timeSec, daylight);
     else if (b.kind === 'shelter') drawShelter(ctx, b, timeSec);
   }
 }
 
-function drawCampfire(ctx, b, timeSec) {
+function drawCampfire(ctx, b, timeSec, daylight = 0) {
   // Drawn ~1.4x life-size (visual scale only; light radius and
   // mechanics live in config, untouched).
   ctx.save();
@@ -256,29 +256,58 @@ function drawCampfire(ctx, b, timeSec) {
   ctx.lineTo(b.x - 18, b.y - 2);
   ctx.stroke();
   if (lit) {
-    const flick = Math.sin(timeSec * 11 + b.x) * 3 + Math.sin(timeSec * 23) * 2;
-    const h = 34 + flick;
-    ctx.fillStyle = PALETTE.fireEdge;
-    ctx.beginPath();
-    ctx.moveTo(b.x - 13, b.y - 2);
-    ctx.quadraticCurveTo(b.x - 10, b.y - h, b.x, b.y - h - 8);
-    ctx.quadraticCurveTo(b.x + 10, b.y - h, b.x + 13, b.y - 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = PALETTE.fireMid;
-    ctx.beginPath();
-    ctx.moveTo(b.x - 8, b.y - 2);
-    ctx.quadraticCurveTo(b.x - 6, b.y - h * 0.7, b.x, b.y - h * 0.8);
-    ctx.quadraticCurveTo(b.x + 6, b.y - h * 0.7, b.x + 8, b.y - 2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = PALETTE.fireCore;
-    ctx.beginPath();
-    ctx.moveTo(b.x - 4, b.y - 2);
-    ctx.quadraticCurveTo(b.x - 3, b.y - h * 0.4, b.x, b.y - h * 0.5);
-    ctx.quadraticCurveTo(b.x + 3, b.y - h * 0.4, b.x + 4, b.y - 2);
-    ctx.closePath();
-    ctx.fill();
+    // Blaze follows the light: full flame at night, embers by day.
+    // daylight 1 = noon, 0.15 = night. Visual only — fuel, lightRadius
+    // and the wisp-repelling light are untouched.
+    const blaze = Math.max(0, Math.min(1, (1 - daylight) / 0.85));
+    if (blaze > 0.02) {
+      const flick = Math.sin(timeSec * 11 + b.x) * 3 + Math.sin(timeSec * 23) * 2;
+      const h = (34 + flick) * (0.35 + 0.65 * blaze);
+      ctx.fillStyle = PALETTE.fireEdge;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 13, b.y - 2);
+      ctx.quadraticCurveTo(b.x - 10, b.y - h, b.x, b.y - h - 8);
+      ctx.quadraticCurveTo(b.x + 10, b.y - h, b.x + 13, b.y - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PALETTE.fireMid;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 8, b.y - 2);
+      ctx.quadraticCurveTo(b.x - 6, b.y - h * 0.7, b.x, b.y - h * 0.8);
+      ctx.quadraticCurveTo(b.x + 6, b.y - h * 0.7, b.x + 8, b.y - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = PALETTE.fireCore;
+      ctx.beginPath();
+      ctx.moveTo(b.x - 4, b.y - 2);
+      ctx.quadraticCurveTo(b.x - 3, b.y - h * 0.4, b.x, b.y - h * 0.5);
+      ctx.quadraticCurveTo(b.x + 3, b.y - h * 0.4, b.x + 4, b.y - 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Embers: glowing coals nestled in the wood pile. They are the
+    // whole fire by day; at night they glow at the flame's base.
+    const emberPulse = 0.6 + Math.sin(timeSec * 5 + b.x * 0.7) * 0.18;
+    ctx.globalAlpha = emberPulse;
+    ctx.fillStyle = '#ff7a1a';
+    ellipse(ctx, b.x - 7, b.y + 2, 4, 2.5);
+    ellipse(ctx, b.x + 2, b.y + 3, 4.5, 2.5);
+    ctx.fillStyle = '#ffb347';
+    ellipse(ctx, b.x - 2, b.y + 1, 3, 2);
+    ellipse(ctx, b.x + 8, b.y + 2, 2.5, 1.8);
+    ctx.globalAlpha = 1;
+    // Thin smoke, clearest by day when no flame hides it.
+    const smokeA = 0.30 * (1 - blaze) + 0.06;
+    ctx.fillStyle = '#cfd4d6';
+    for (let i = 0; i < 3; i++) {
+      const rise = (timeSec * 9 + i * 15) % 45;
+      const p = rise / 45;
+      ctx.globalAlpha = smokeA * (1 - p);
+      ctx.beginPath();
+      ctx.arc(b.x + Math.sin(timeSec * 0.7 + i * 2.1) * 4 + (i - 1) * 3, b.y - 12 - rise, 3 + i * 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
     if (b.glowBoost > 0) {
       ctx.globalAlpha = 0.5 + Math.sin(timeSec * 3) * 0.2;
       ctx.strokeStyle = PALETTE.glowcap;

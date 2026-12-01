@@ -305,8 +305,9 @@ export class Game {
     ctx.save();
     ctx.clearRect(0, 0, W, H);
 
-    // Title screen: the hollow at dusk behind the words.
-    const titleCam = { x: 900, y: 800, w: W, h: H };
+    // Title screen: the pond at dusk behind the words — the hollow's
+    // most distinctive feature, centred, instead of an empty clearing.
+    const titleCam = { x: 1510, y: 340, w: W, h: H };
     const viewCam = this.state === 'title' ? titleCam : cam;
     render.drawGround(ctx, this.world, viewCam, this.timeSec);
     ctx.save();

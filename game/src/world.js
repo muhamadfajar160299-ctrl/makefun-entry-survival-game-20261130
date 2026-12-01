@@ -70,11 +70,11 @@ export class World {
       }
     };
 
-    scatter('tree', 46, 190);
-    scatter('rock', 26, 170);
-    scatter('bush', 30, 160);
-    scatter('reed', 22, 150);
-    scatter('glowcap', 24, 150);
+    scatter('tree', 70, 190);
+    scatter('rock', 34, 170);
+    scatter('bush', 44, 160);
+    scatter('reed', 30, 150);
+    scatter('glowcap', 32, 150);
 
     // Reeds ring the pond shore.
     for (let i = 0; i < 14; i++) {

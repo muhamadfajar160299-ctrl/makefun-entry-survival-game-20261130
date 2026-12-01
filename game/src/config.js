@@ -54,8 +54,8 @@ export const CONFIG = {
   buildRange: 180,
   campfireFuelStart: 70,
   campfireFuelPerWood: 30,
-  campfireLight: 250,
-  campfireLightBoosted: 380,
+  campfireLight: 300,
+  campfireLightBoosted: 440,
   glowcapBoostTime: 30,
   shelterRestRadius: 90,
 

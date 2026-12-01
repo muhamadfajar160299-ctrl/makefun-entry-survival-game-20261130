@@ -5,13 +5,13 @@ import { CONFIG } from './config.js';
 import { NODE_KINDS } from './world.js';
 
 export const PALETTE = {
-  ground: '#35804f',
+  ground: '#4da365',
   groundDark: '#2a6b47',
-  pond: '#1d5c5a',
-  pondDeep: '#144544',
-  treeDark: '#14532f',
-  treeMid: '#2a7a42',
-  treeLight: '#4da35c',
+  pond: '#2f8fb5',
+  pondDeep: '#1f6f8e',
+  treeDark: '#1a6b3a',
+  treeMid: '#35924f',
+  treeLight: '#5cb868',
   rock: '#8a8f85',
   rockDark: '#5f6459',
   berry: '#c94f5e',
@@ -32,23 +32,30 @@ function ellipse(ctx, x, y, rx, ry) {
 export function drawGround(ctx, world, cam, timeSec) {
   const W = CONFIG.worldWidth;
   const H = CONFIG.worldHeight;
+  // Screen space: subtract the camera everywhere, so the ground,
+  // the pond and the treeline follow the view instead of only
+  // rendering near the world origin.
   ctx.fillStyle = PALETTE.ground;
-  ctx.fillRect(cam.x, cam.y, cam.w, cam.h);
+  ctx.fillRect(0, 0, cam.w, cam.h);
 
-  // Distant treeline ringing the hollow.
+  // Distant treeline ringing the hollow (world edges, screen space).
   ctx.fillStyle = '#0a241c';
   const band = 70;
-  ctx.fillRect(cam.x, cam.y, cam.w, band);
-  ctx.fillRect(cam.x, cam.y + cam.h - band, cam.w, band);
-  ctx.fillRect(cam.x, cam.y, band, cam.h);
-  ctx.fillRect(cam.x + cam.w - band, cam.y, band, cam.h);
+  if (-cam.y < cam.h) ctx.fillRect(0, -cam.y, cam.w, band);
+  if (H - cam.y - band < cam.h) ctx.fillRect(0, H - cam.y - band, cam.w, band);
+  if (-cam.x < cam.w) ctx.fillRect(-cam.x, 0, band, cam.h);
+  if (W - cam.x - band < cam.w) ctx.fillRect(W - cam.x - band, 0, band, cam.h);
   ctx.fillStyle = PALETTE.treeDark;
   for (let x = 0; x < W; x += 46) {
+    const sx = x - cam.x;
+    if (sx < -50 || sx > cam.w + 50) continue;
+    const topY = 74 - cam.y;
+    if (topY < -80 || topY > cam.h + 80) continue;
     const h = 34 + Math.sin(x * 0.37) * 12 + Math.sin(x * 0.11) * 8;
     ctx.beginPath();
-    ctx.moveTo(x, 74);
-    ctx.lineTo(x + 23, 74 - h);
-    ctx.lineTo(x + 46, 74);
+    ctx.moveTo(sx, topY);
+    ctx.lineTo(sx + 23, topY - h);
+    ctx.lineTo(sx + 46, topY);
     ctx.closePath();
     ctx.fill();
   }
@@ -59,15 +66,17 @@ export function drawGround(ctx, world, cam, timeSec) {
     if (p.y + p.r < cam.y || p.y - p.r > cam.y + cam.h) continue;
     ctx.globalAlpha = p.alpha;
     ctx.fillStyle = p.shade;
-    ellipse(ctx, p.x, p.y, p.r, p.r * 0.7);
+    ellipse(ctx, p.x - cam.x, p.y - cam.y, p.r, p.r * 0.7);
   }
   ctx.globalAlpha = 1;
 
   // The pond, with a slow shimmer.
+  const px = world.pond.x - cam.x;
+  const py = world.pond.y - cam.y;
   ctx.fillStyle = PALETTE.pondDeep;
-  ellipse(ctx, world.pond.x, world.pond.y, world.pond.rx + 14, world.pond.ry + 14);
+  ellipse(ctx, px, py, world.pond.rx + 14, world.pond.ry + 14);
   ctx.fillStyle = PALETTE.pond;
-  ellipse(ctx, world.pond.x, world.pond.y, world.pond.rx, world.pond.ry);
+  ellipse(ctx, px, py, world.pond.rx, world.pond.ry);
   ctx.strokeStyle = 'rgba(180, 230, 220, 0.35)';
   ctx.lineWidth = 2;
   for (let i = 0; i < 3; i++) {
@@ -75,7 +84,7 @@ export function drawGround(ctx, world, cam, timeSec) {
     const rx = world.pond.rx * (0.4 + i * 0.2);
     const wob = Math.sin(timeSec * 0.6 + i * 2) * 6;
     ctx.beginPath();
-    ctx.ellipse(world.pond.x, world.pond.y + wob, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(px, py + wob, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 }
@@ -222,6 +231,12 @@ export function drawBuildings(ctx, buildings, timeSec) {
 }
 
 function drawCampfire(ctx, b, timeSec) {
+  // Drawn ~1.4x life-size (visual scale only; light radius and
+  // mechanics live in config, untouched).
+  ctx.save();
+  ctx.translate(b.x, b.y);
+  ctx.scale(1.4, 1.4);
+  ctx.translate(-b.x, -b.y);
   const lit = b.fuel > 0;
   ctx.fillStyle = '#6b6f66';
   ctx.beginPath();
@@ -277,6 +292,7 @@ function drawCampfire(ctx, b, timeSec) {
     ctx.fillStyle = '#3a3a34';
     ellipse(ctx, b.x, b.y - 4, 10, 4);
   }
+  ctx.restore();
 }
 
 function drawShelter(ctx, b) {
@@ -318,14 +334,20 @@ export function drawPlayer(ctx, player, timeSec) {
   const p = player;
   const bob = p.moving ? Math.sin(p.walkPhase) * 2 : Math.sin(timeSec * 2) * 1;
   const blink = p.invuln > 0 && Math.floor(timeSec * 12) % 2 === 0;
+  // Drawn ~1.5x life-size so Wren reads at a glance (visual scale
+  // only — playerRadius and all mechanics are untouched).
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.scale(1.5, 1.5);
+  ctx.translate(-p.x, -p.y);
   if (blink) ctx.globalAlpha = 0.45;
 
   // Shadow.
   ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
   ellipse(ctx, p.x, p.y + 14, 16, 6);
 
-  // Cloak.
-  ctx.fillStyle = '#3d6b4f';
+  // Cloak — ember orange, so Wren stands out against the green.
+  ctx.fillStyle = '#c65a2e';
   ctx.beginPath();
   ctx.moveTo(p.x - 13, p.y + 14);
   ctx.quadraticCurveTo(p.x - 15, p.y - 6, p.x, p.y - 10 + bob);
@@ -333,7 +355,7 @@ export function drawPlayer(ctx, player, timeSec) {
   ctx.closePath();
   ctx.fill();
   // Hood and face.
-  ctx.fillStyle = '#2c5238';
+  ctx.fillStyle = '#8a3d1e';
   ctx.beginPath();
   ctx.arc(p.x, p.y - 14 + bob, 10, 0, Math.PI * 2);
   ctx.fill();
@@ -404,6 +426,7 @@ export function drawPlayer(ctx, player, timeSec) {
     ctx.globalAlpha = 1;
   }
   ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 export function drawWisps(ctx, wisps, timeSec) {
@@ -441,12 +464,20 @@ export function drawWisps(ctx, wisps, timeSec) {
     ctx.arc(w.x - 4, w.y - 6 + bobY, 2.2, 0, Math.PI * 2);
     ctx.arc(w.x + 4, w.y - 6 + bobY, 2.2, 0, Math.PI * 2);
     ctx.fill();
-    if (w.maxHp > 1) {
-      ctx.fillStyle = 'rgba(20, 10, 40, 0.7)';
-      ctx.fillRect(w.x - 12, w.y - 30 + bobY, 24, 4);
-      ctx.fillStyle = '#c9a0ff';
-      ctx.fillRect(w.x - 12, w.y - 30 + bobY, 24 * (w.hp / w.maxHp), 4);
-    }
+    // Name label above every wisp, plus a health bar for every
+    // wisp (ember-wisps have 1 HP, thorn-wisps 2).
+    const label = isThorn ? 'THORN-WISP' : 'EMBER-WISP';
+    ctx.font = 'bold 11px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(10, 10, 20, 0.85)';
+    ctx.strokeText(label, w.x, w.y - 44 + bobY);
+    ctx.fillStyle = color;
+    ctx.fillText(label, w.x, w.y - 44 + bobY);
+    ctx.fillStyle = 'rgba(20, 10, 40, 0.7)';
+    ctx.fillRect(w.x - 12, w.y - 38 + bobY, 24, 4);
+    ctx.fillStyle = color;
+    ctx.fillRect(w.x - 12, w.y - 38 + bobY, 24 * (w.hp / w.maxHp), 4);
   }
 }
 
@@ -456,7 +487,7 @@ export function drawFogAndFireflies(ctx, world, cam, daylight, timeSec) {
     if (f.y + f.ry < cam.y || f.y - f.ry > cam.y + cam.h) continue;
     ctx.globalAlpha = f.alpha * (0.7 + daylight * 0.5);
     ctx.fillStyle = '#cfe0d8';
-    ellipse(ctx, f.x, f.y, f.rx, f.ry);
+    ellipse(ctx, f.x - cam.x, f.y - cam.y, f.rx, f.ry);
   }
   ctx.globalAlpha = 1;
   if (daylight < 0.6) {
@@ -468,7 +499,7 @@ export function drawFogAndFireflies(ctx, world, cam, daylight, timeSec) {
       ctx.globalAlpha = tw * strength;
       ctx.fillStyle = '#ffe98a';
       ctx.beginPath();
-      ctx.arc(fly.x, fly.y, 2.4, 0, Math.PI * 2);
+      ctx.arc(fly.x - cam.x, fly.y - cam.y, 2.4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.globalAlpha = 1;

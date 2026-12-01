@@ -154,15 +154,20 @@ function drawSlotIcon(ctx, x, y, key) {
 
 export function drawHUD(ctx, game, W, H) {
   const player = game.player;
-  // Top-left: hearts and hunger.
-  panel(ctx, 12, 12, 250, 64, 10);
+  // Top-left: hearts and hunger, with big numbers beside them.
+  const fire = game.buildings.list.find((b) => b.kind === 'campfire');
+  const panelH = fire ? 92 : 64;
+  panel(ctx, 12, 12, 300, panelH, 10);
   for (let i = 0; i < 5; i++) {
     const fill = Math.max(0, Math.min(1, (player.health - i * 20) / 20));
     drawHeart(ctx, 34 + i * 30, 36, 22, fill);
   }
+  ctx.fillStyle = INK;
+  ctx.font = 'bold 20px system-ui, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(String(Math.round(player.health)), 182, 43);
   ctx.fillStyle = DIM;
   ctx.font = '12px system-ui, sans-serif';
-  ctx.textAlign = 'left';
   ctx.fillText('HUNGER', 24, 66);
   ctx.fillStyle = 'rgba(20, 20, 20, 0.6)';
   ctx.fillRect(82, 56, 150, 12);
@@ -171,15 +176,64 @@ export function drawHUD(ctx, game, W, H) {
   ctx.strokeStyle = 'rgba(242, 234, 216, 0.4)';
   ctx.lineWidth = 1;
   ctx.strokeRect(82, 56, 150, 12);
+  ctx.fillStyle = INK;
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  ctx.fillText(String(Math.round(player.hunger)), 240, 68);
+  // FIRE meter: fuel of the nearest campfire, as a percentage.
+  if (fire) {
+    const pct = Math.max(0, Math.min(100, Math.round(fire.fuel)));
+    ctx.fillStyle = DIM;
+    ctx.font = '12px system-ui, sans-serif';
+    ctx.fillText('FIRE', 24, 88);
+    ctx.fillStyle = 'rgba(20, 20, 20, 0.6)';
+    ctx.fillRect(82, 78, 150, 12);
+    ctx.fillStyle = fire.fuel > 25 ? '#ff9a2e' : '#e5484d';
+    ctx.fillRect(82, 78, 150 * (pct / 100), 12);
+    ctx.strokeStyle = 'rgba(242, 234, 216, 0.4)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(82, 78, 150, 12);
+    ctx.fillStyle = INK;
+    ctx.font = 'bold 14px system-ui, sans-serif';
+    ctx.fillText(pct + '%', 240, 90);
+  }
 
-  // Top-center: objective line.
+  // Top-center: objective line (hidden on end screens, where the
+  // objective text is empty — no bare panel).
   ctx.font = 'bold 16px system-ui, sans-serif';
   const obj = game.objectiveText;
-  const ow = ctx.measureText(obj).width + 28;
-  panel(ctx, W / 2 - ow / 2, 12, ow, 34, 10);
-  ctx.fillStyle = INK;
+  if (obj) {
+    const ow = ctx.measureText(obj).width + 28;
+    panel(ctx, W / 2 - ow / 2, 12, ow, 34, 10);
+    ctx.fillStyle = INK;
+    ctx.textAlign = 'center';
+    ctx.fillText(obj, W / 2, 34);
+  }
+
+  // Live tally under the objective: gathered, built, wisps.
+  const tally = 'Gathered ' + game.stats.gathered + ' · Built ' + game.stats.built + ' · Wisps ' + game.stats.wispsDispersed;
+  ctx.font = 'bold 14px system-ui, sans-serif';
+  const tw = ctx.measureText(tally).width + 28;
+  panel(ctx, W / 2 - tw / 2, 52, tw, 28, 10);
+  ctx.fillStyle = '#ffe9a8';
   ctx.textAlign = 'center';
-  ctx.fillText(obj, W / 2, 34);
+  ctx.fillText(tally, W / 2, 71);
+
+  // Nearest-threat readout when a wisp is close.
+  let nearestW = null;
+  let nearestD = Infinity;
+  for (const w of game.wisps.list) {
+    const d = Math.hypot(w.x - player.x, w.y - player.y);
+    if (d < nearestD) { nearestD = d; nearestW = w; }
+  }
+  if (nearestW && nearestD <= 400) {
+    const threat = (nearestW.kind === 'thorn' ? 'THORN-WISP' : 'EMBER-WISP') + ' ' + Math.round(nearestD / 10) + 'm';
+    ctx.font = 'bold 15px system-ui, sans-serif';
+    const ww = ctx.measureText(threat).width + 44;
+    panel(ctx, W / 2 - ww / 2, 86, ww, 30, 10);
+    ctx.fillStyle = '#ff8d8d';
+    ctx.textAlign = 'center';
+    ctx.fillText('! ' + threat, W / 2, 106);
+  }
 
   // Top-right: clock dial.
   drawClockDial(ctx, W - 62, 52, 30, game);
@@ -408,9 +462,9 @@ export function drawEndScreen(ctx, game, W, H, won) {
     'Resources gathered: ' + s.gathered,
     'Wisps dispersed: ' + s.wispsDispersed,
     'Buildings raised: ' + s.built,
-    'Score: ' + s.score,
   ];
-  lines.forEach((l, i) => centerText(ctx, l, H * 0.42 + i * 32, '19px system-ui, sans-serif', INK));
+  lines.forEach((l, i) => centerText(ctx, l, H * 0.40 + i * 32, '21px system-ui, sans-serif', INK));
+  centerText(ctx, 'SCORE  ' + s.score, H * 0.40 + 4 * 32 + 26, 'bold 44px Georgia, serif', '#ffd76a');
   const pulse = 0.6 + Math.sin(game.timeSec * 3) * 0.4;
   ctx.globalAlpha = pulse;
   centerText(ctx, 'Press R to play again', H * 0.68, 'bold 20px system-ui, sans-serif', '#ffe9a8');

@@ -67,10 +67,17 @@ export class Input {
     return { x, y };
   }
 
-  // Call at the end of each frame so pressed edges fire once.
-  endFrame() {
+  // Drop all queued input: pressed edges and click queues. Used when
+  // entering the win/lose screen so a click or key made while playing
+  // cannot leak into it.
+  clear() {
     this.pressed.clear();
     this.clickQueue.length = 0;
     this.rightClickQueue.length = 0;
+  }
+
+  // Call at the end of each frame so pressed edges fire once.
+  endFrame() {
+    this.clear();
   }
 }

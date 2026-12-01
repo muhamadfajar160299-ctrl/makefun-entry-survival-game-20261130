@@ -46,6 +46,7 @@ export class Game {
     this.lastTs = 0;
     this.restFade = 0;
     this.won = false;
+    this.endAt = 0; // timeSec when the win/lose screen appeared
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -122,6 +123,8 @@ export class Game {
     if (this.state !== 'playing') return;
     this.state = 'won';
     this.won = true;
+    this.endAt = this.timeSec;
+    this.input.clear();
     this.phase = 'dawn';
     this.phaseLabel = 'Dawn';
     this.daylight = 1;
@@ -133,6 +136,8 @@ export class Game {
   loseGame() {
     if (this.state !== 'playing') return;
     this.state = 'lost';
+    this.endAt = this.timeSec;
+    this.input.clear();
     this.sound.loseDrone();
     this.sound.setNightDrone(false);
   }
@@ -201,7 +206,11 @@ export class Game {
     }
 
     if (this.state === 'won' || this.state === 'lost') {
-      if (input.wasPressed('KeyR') || input.clickQueue.length > 0) this.restart();
+      // Grace period: the end screen must be visible for a moment
+      // before any click or R restarts, so a click made while playing
+      // (e.g. a lantern swing landing on the dawn frame) cannot
+      // restart the game before the player has seen the screen.
+      if (this.timeSec - this.endAt >= CONFIG.endScreenGrace && (input.wasPressed('KeyR') || input.clickQueue.length > 0)) this.restart();
       return;
     }
 

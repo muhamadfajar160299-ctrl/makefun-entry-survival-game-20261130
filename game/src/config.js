@@ -14,6 +14,11 @@ export const CONFIG = {
   dawnLength: 5,
   winDay: 4,
 
+  // End screen: seconds the win/lose screen stays up before a click
+  // or R can restart, so input made while playing cannot restart the
+  // game before the player has seen the screen.
+  endScreenGrace: 1,
+
   // Player
   playerSpeed: 215,
   playerRadius: 16,
